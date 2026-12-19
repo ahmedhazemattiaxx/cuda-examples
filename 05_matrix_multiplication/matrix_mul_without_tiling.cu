@@ -4,9 +4,6 @@
 
 #define TILE_SIZE 32
 
-// Slides 46 & 47 — Matrix Multiplication WITHOUT Tiling (Global Memory Only):
-// Every thread reads an entire row of A and column of B directly from slow off-chip Global DRAM.
-
 __global__ void matMulNaive(const float *A, const float *B, float *C, int N) {
     int row = blockIdx.y * blockDim.y + threadIdx.y;
     int col = blockIdx.x * blockDim.x + threadIdx.x;
@@ -14,14 +11,14 @@ __global__ void matMulNaive(const float *A, const float *B, float *C, int N) {
     if (row < N && col < N) {
         float sum = 0.0f;
         for (int k = 0; k < N; k++) {
-            sum += A[row * N + k] * B[k * N + col]; // Repeated off-chip DRAM reads
+            sum += A[row * N + k] * B[k * N + col];
         }
         C[row * N + col] = sum;
     }
 }
 
 int main() {
-    int N = 2048; // 2048 x 2048 matrices (16 MB each -> exceeds 2 MB L2 cache)
+    int N = 2048;
     size_t bytes = (size_t)N * N * sizeof(float);
 
     float *A, *B, *C;
@@ -37,7 +34,6 @@ int main() {
     dim3 threads(TILE_SIZE, TILE_SIZE);
     dim3 blocks((N + TILE_SIZE - 1) / TILE_SIZE, (N + TILE_SIZE - 1) / TILE_SIZE);
 
-    // Warm-up so Unified Memory pages reside in GPU VRAM before timing
     matMulNaive<<<blocks, threads>>>(A, B, C, N);
     cudaDeviceSynchronize();
 
