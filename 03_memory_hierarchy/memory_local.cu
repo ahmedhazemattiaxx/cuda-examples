@@ -2,19 +2,15 @@
 #include <chrono>
 #include <cuda_runtime.h>
 
-// Slide 38 — Off-Chip LOCAL Memory (Slow, 1-thread scope, physically in off-chip DRAM):
-// A per-thread private array (localBuf[64]) indexed dynamically at runtime cannot stay
-// in SM registers, so CUDA spills it to off-chip Local Memory in GPU DRAM.
-
 __global__ void localMemKernel(const float *A, float *B, int n, int runtimeStride) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i < n) {
-        float localBuf[64]; // Per-thread private array spilled to off-chip Local Memory
+        float localBuf[64];
 
         float val = A[i];
         for (int step = 0; step < 64; step++) {
             val = val * 1.001f + 1.0f;
-            int writeIdx = (step * runtimeStride) & 63; // Runtime index forces Local Memory
+            int writeIdx = (step * runtimeStride) & 63;
             localBuf[writeIdx] = val;
         }
 
@@ -38,7 +34,6 @@ int main() {
         A[i] = 1.0f;
     }
 
-    // runtimeStride = 5 (odd -> visits all 64 slots cleanly, unknown at compile time)
     localMemKernel<<<3907, 256>>>(A, B, n, 5);
     cudaDeviceSynchronize();
 

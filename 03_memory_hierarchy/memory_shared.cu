@@ -4,21 +4,15 @@
 
 #define BLOCK_SIZE 256
 
-// Slide 38 — On-Chip SHARED Memory (Very fast, shared by all threads in a block):
-// Threads load a block of data ONCE from slow Global DRAM into __shared__ memory,
-// synchronize with __syncthreads(), and reuse neighboring elements on-chip.
-
 __global__ void sharedMemStencil(const float *A, float *B, int n) {
-    __shared__ float sdata[BLOCK_SIZE]; // On-chip shared memory inside the SM
+    __shared__ float sdata[BLOCK_SIZE];
 
     int tid = threadIdx.x;
     int i = blockIdx.x * blockDim.x + tid;
 
-    // 1. Cooperative load from Global Memory into On-Chip Shared Memory
     sdata[tid] = (i < n) ? A[i] : 0.0f;
-    __syncthreads(); // Wait until all 256 threads in the block finish loading
+    __syncthreads();
 
-    // 2. Reuse neighboring values directly from fast Shared Memory
     if (i < n) {
         int left  = (tid > 0) ? (tid - 1) : tid;
         int right = (tid < BLOCK_SIZE - 1 && (i + 1) < n) ? (tid + 1) : tid;
@@ -37,7 +31,6 @@ int main() {
         A[i] = 3.0f;
     }
 
-    // Warm-up so Unified Memory pages reside in GPU VRAM
     sharedMemStencil<<<3907, BLOCK_SIZE>>>(A, B, n);
     cudaDeviceSynchronize();
 

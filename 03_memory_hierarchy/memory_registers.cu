@@ -2,15 +2,11 @@
 #include <chrono>
 #include <cuda_runtime.h>
 
-// Slide 38 — On-Chip REGISTER Memory (Fastest, 1-thread scope):
-// Scalar variables (regVal, sum) live directly in ultra-fast on-chip SM registers.
-// Zero off-chip array storage is needed between steps.
-
 __global__ void registerKernel(const float *A, float *B, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i < n) {
-        float regVal = A[i]; // On-chip register
-        float sum = 0.0f;    // On-chip register
+        float regVal = A[i];
+        float sum = 0.0f;
         for (int step = 0; step < 64; step++) {
             regVal = regVal * 1.001f + 1.0f;
             sum += regVal;
@@ -30,7 +26,6 @@ int main() {
         A[i] = 1.0f;
     }
 
-    // Warm-up so Unified Memory pages reside in GPU VRAM
     registerKernel<<<3907, 256>>>(A, B, n);
     cudaDeviceSynchronize();
 
