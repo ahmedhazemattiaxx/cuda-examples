@@ -3,12 +3,6 @@
 #include <chrono>
 #include <cuda_runtime.h>
 
-// Slide 43 — OPTIMIZED Host-Device Transfers (All 4 Rules Applied):
-// 1. Minimize transfers: keep intermediate data (d_mid) on the GPU between kernels
-// 2. Batch transfers: 4 large stream chunks instead of many tiny copies
-// 3. Pinned host memory: cudaMallocHost() for maximum PCIe DMA bandwidth
-// 4. Overlap copy & compute: cudaMemcpyAsync() across 4 non-default CUDA streams
-
 __global__ void stage1(const float *in, float *mid, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i < n) {
@@ -24,10 +18,9 @@ __global__ void stage2(const float *mid, float *out, int n) {
 }
 
 int main() {
-    int N = 16 * 1024 * 1024; // 16.77 million floats (64 MB per array)
+    int N = 16 * 1024 * 1024;
     size_t bytes = N * sizeof(float);
 
-    // Pinned (page-locked) host memory for fast DMA & async overlap
     float *h_in, *h_out;
     cudaMallocHost(&h_in, bytes);
     cudaMallocHost(&h_out, bytes);
@@ -55,7 +48,6 @@ int main() {
 
     auto start = std::chrono::high_resolution_clock::now();
 
-    // Overlap H->D copy, Stage 1 + Stage 2 on GPU (no CPU round-trip), and D->H copy
     for (int s = 0; s < NUM_STREAMS; s++) {
         int offset = s * streamElems;
         cudaMemcpyAsync(d_in + offset, h_in + offset, streamBytes, cudaMemcpyHostToDevice, streams[s]);
